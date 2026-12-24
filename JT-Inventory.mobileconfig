@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>Icon</key>
+			<data>
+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
+AElFTkSuQmCC
+			</data>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>JT Inventory</string>
+			<key>PayloadDescription</key>
+			<string>Adds the JT Inventory icon to your home screen.</string>
+			<key>PayloadDisplayName</key>
+			<string>JT Inventory icon</string>
+			<key>PayloadIdentifier</key>
+			<string>com.jtautogroup.inventory.webclip</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>5058CB9D-AF6D-4CCA-8402-27F622082717</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://jtauto3590.github.io/jt-inventory/</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Adds the JT Inventory icon to your home screen. It only adds a shortcut to the JT Inventory page; it does not change any other settings.</string>
+	<key>PayloadDisplayName</key>
+	<string>JT Inventory</string>
+	<key>PayloadIdentifier</key>
+	<string>com.jtautogroup.inventory</string>
+	<key>PayloadOrganization</key>
+	<string>JT Auto Group</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>2ED898DB-9E58-4B13-A93D-F2C8B74DEC8B</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

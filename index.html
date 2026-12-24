@@ -114,7 +114,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .rise{color:var(--arb);font-weight:600}
 
 /* Sign-in */
-.gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--asphalt)}
+.gate{min-height:100vh;display:grid;place-items:center;align-content:center;padding:20px;background:var(--asphalt)}
 .gate form{width:100%;max-width:380px;background:var(--surface);border-radius:12px;padding:28px;border-top:8px solid var(--stripe)}
 .gate h1{margin:0 0 4px;font:700 34px/1 var(--cond)}
 .gate p{margin:0 0 18px;color:var(--muted);font-size:14px}
@@ -126,6 +126,20 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .gate .linkish{all:unset;color:var(--soon);font-weight:600;cursor:pointer;text-decoration:underline}
 .gate .linkish:focus-visible{outline:3px solid var(--stripe)}
 .ok{color:var(--new);font-size:14px;margin-top:12px;font-weight:600}
+/* Home screen helper (phones only, hidden once the icon is in use) */
+.inst{background:var(--stripe);color:var(--ink);padding:12px 16px}
+.inst-in{max-width:1280px;margin:0 auto;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.inst b{font-weight:700}
+.inst .msg{flex:1;min-width:0;line-height:1.4}
+.inst .msg .go{margin-top:8px}
+.inst-in{align-items:flex-start!important;flex-wrap:nowrap!important}
+.inst .go{background:var(--asphalt);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-weight:700;text-decoration:none;cursor:pointer;display:inline-block}
+.inst .x{margin-left:auto;background:none;border:0;font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
+.inst ol{margin:8px 0 0;padding-left:22px;flex-basis:100%}
+.inst li{margin:4px 0}
+.gate .inst{border-radius:10px;margin:0 auto 16px;max-width:380px;width:100%}
+.gate .inst .x{width:auto;height:auto;margin:0 0 0 auto;background:none;color:var(--ink);border-radius:0;padding:4px 8px}
+.gate .inst .go{width:auto;height:auto;margin:0;padding:10px 14px}
 
 @media (max-width:900px){
   .filters{grid-template-columns:1fr 1fr}
@@ -151,6 +165,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 </head>
 <body>
 <div id="gate" class="gate" hidden>
+  <div class="inst" id="inst1" hidden></div>
   <form id="signin" autocomplete="on">
     <h1>JT Inventory</h1>
     <p>Sign in with your DealCloser account.</p>
@@ -182,6 +197,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 </div>
 
 <div id="app" hidden>
+  <div class="inst" id="inst2" hidden></div>
   <header class="bar"><div class="bar-in">
     <div class="brand">JT <span>Inventory</span></div>
     <div class="fresh" id="fresh"></div>
@@ -384,6 +400,29 @@ $('rows').addEventListener('click',e=>{if(e.target.closest('a'))return;const tr=
 $('rows').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr.car');if(tr){e.preventDefault();toggle(tr);}});
 function tab(which){const inv=which==='inv';$('t-inv').setAttribute('aria-selected',inv);$('t-chg').setAttribute('aria-selected',!inv);$('v-inv').hidden=!inv;$('v-chg').hidden=inv;}
 $('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener('click',()=>tab('chg'));
+// ---------- home screen helper ----------
+// iPhone: a profile (JT-Inventory.mobileconfig) adds the icon through Apple's own Settings screens.
+// Android: Chrome's own install prompt. Nothing shows once the page runs from the home screen icon.
+(function(){
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  let hidden=false;try{hidden=localStorage.getItem('jtinv.inst')==='done';}catch{}
+  if(standalone||hidden)return;
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const notSafari=ios&&/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+  const boxes=[$('inst1'),$('inst2')];
+  const close='<button class="x" type="button" aria-label="Hide this">×</button>';
+  const show=html=>boxes.forEach(b=>{b.innerHTML='<div class="inst-in"><div class="msg">'+html+'</div>'+close+'</div>';b.hidden=false;});
+  const hide=()=>{boxes.forEach(b=>b.hidden=true);try{localStorage.setItem('jtinv.inst','done');}catch{}};
+  boxes.forEach(b=>b.addEventListener('click',e=>{
+    if(e.target.closest('.x'))hide();
+    if(e.target.closest('.dl'))setTimeout(()=>show('<b>Almost done. Finish in Settings:</b><ol><li>Tap <b>Allow</b> if your iPhone asks, then <b>Close</b>.</li><li>Open the <b>Settings</b> app. Tap <b>Profile Downloaded</b> near the top.</li><li>Tap <b>Install</b>, enter your phone passcode, then <b>Install</b> again. It may say Unverified. That is expected.</li><li>Go to your home screen and tap <b>JT Inventory</b>.</li></ol>'),400);
+    if(e.target.closest('.ia')&&window.__jtPrompt){window.__jtPrompt.prompt();window.__jtPrompt.userChoice.then(r=>{if(r.outcome==='accepted')hide();});}
+  }));
+  if(ios&&notSafari)show('<b>Get the JT Inventory icon:</b> copy this page link and open it in <b>Safari</b>. Apple only lets Safari add it.');
+  else if(ios)show('<b>Put JT Inventory on your home screen.</b><br><a class="go dl" href="JT-Inventory.mobileconfig">Get the iPhone icon</a>');
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__jtPrompt=e;show('<b>Put JT Inventory on your home screen.</b><br><button class="go ia" type="button">Install</button>');});
+  window.addEventListener('appinstalled',hide);
+})();
 setInterval(()=>{if(data&&!document.hidden)load();},5*60*1000);
 load();
 })();
