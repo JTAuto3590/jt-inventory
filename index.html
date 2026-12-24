@@ -107,7 +107,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 
 /* Sign-in */
 .gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--asphalt)}
-.gate form{width:100%;max-width:360px;background:var(--surface);border-radius:12px;padding:28px;border-top:8px solid var(--stripe)}
+.gate form{width:100%;max-width:380px;background:var(--surface);border-radius:12px;padding:28px;border-top:8px solid var(--stripe)}
 .gate h1{margin:0 0 4px;font:700 34px/1 var(--cond)}
 .gate p{margin:0 0 18px;color:var(--muted);font-size:14px}
 .gate label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
@@ -115,6 +115,9 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .gate button{width:100%;height:44px;margin-top:18px;border:0;border-radius:8px;background:var(--asphalt);color:#fff;font-weight:700;cursor:pointer}
 .err{color:var(--arb);font-size:14px;margin-top:12px}
 .note{font-size:13px;color:var(--muted);margin-top:14px}
+.gate .linkish{all:unset;color:var(--soon);font-weight:600;cursor:pointer;text-decoration:underline}
+.gate .linkish:focus-visible{outline:3px solid var(--stripe)}
+.ok{color:var(--new);font-size:14px;margin-top:12px;font-weight:600}
 
 @media (max-width:900px){
   .filters{grid-template-columns:1fr 1fr}
@@ -149,7 +152,24 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
     <input id="password" type="password" autocomplete="current-password" required>
     <button type="submit" id="signbtn">Sign in</button>
     <div class="err" id="signerr" role="alert"></div>
-    <div class="note">Forgot your password? Reset it from the DealCloser side panel, then sign in here. Sign-in lasts 12 hours.</div>
+    <div class="note">New here? <button type="button" class="linkish" id="toRequest">Request access</button></div>
+    <div class="note">Forgot your password? Reset it from the DealCloser side panel, or ask Nate. Sign-in lasts 12 hours.</div>
+  </form>
+  <form id="request" autocomplete="on" hidden>
+    <h1>Request access</h1>
+    <p>Nate approves every request. You can sign in once he does.</p>
+    <label for="r-name">Your name</label>
+    <input id="r-name" type="text" autocomplete="name" maxlength="60" required>
+    <label for="r-email">Work email</label>
+    <input id="r-email" type="email" autocomplete="username" required>
+    <label for="r-pass">Password</label>
+    <input id="r-pass" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="r-pass2">Password again</label>
+    <input id="r-pass2" type="password" autocomplete="new-password" minlength="8" required>
+    <button type="submit" id="reqbtn">Send request</button>
+    <div class="err" id="reqerr" role="alert"></div>
+    <div class="ok" id="reqok" role="status" hidden>Request sent. Nate will approve it, then sign in with this email and password.</div>
+    <div class="note"><button type="button" class="linkish" id="toSignin">Back to sign in</button></div>
   </form>
 </div>
 
@@ -242,7 +262,10 @@ async function load(){
   const t=await token();if(!t)return showGate();
   const r=await fetch(CONFIG.url+'/rest/v1/rpc/dc_inventory_view',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:'{}'});
   if(r.status===401||r.status===403){save(null);return showGate('Your sign-in ended. Sign in again.');}
-  if(!r.ok){const j=await r.json().catch(()=>({}));if(/sign in/i.test(j.message||'')){save(null);return showGate('Your 12-hour sign-in ended. Sign in again.');}
+  if(!r.ok){const j=await r.json().catch(()=>({})),m=j.message||'';
+    if(/access pending/i.test(m)){save(null);return showGate('Your request is waiting for Nate to approve it.');}
+    if(/access off/i.test(m)){save(null);return showGate('This account does not have the inventory page. Ask Nate to switch it on.');}
+    if(/sign in/i.test(m)){save(null);return showGate('Your 12-hour sign-in ended. Sign in again.');}
     $('shown').textContent='Inventory could not load ('+r.status+'). Reload the page to try again.';return;}
   data=await r.json();
   cars=(data.cars||[]).map(c=>{const st=statusOf(c);return {...c,lot:lotOf(c.stock),status:st.label,sk:st.k,adv:Number.isFinite(c.price)?c.price+(data.doc_fee||0):null};});
@@ -313,13 +336,34 @@ function renderChanges(){
 }
 
 // ---------- screens and events ----------
-function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('signerr').textContent=msg||'';setTimeout(()=>$('email').focus(),0);}
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('signin').hidden=false;$('request').hidden=true;$('signerr').textContent=msg||'';setTimeout(()=>$('email').focus(),0);}
 function showApp(){$('gate').hidden=true;$('app').hidden=false;}
 $('signin').addEventListener('submit',async e=>{
   e.preventDefault();$('signerr').textContent='';$('signbtn').disabled=true;$('signbtn').textContent='Signing in…';
   try{save(keep(await auth('token?grant_type=password',{email:$('email').value.trim(),password:$('password').value}),Date.now()));$('password').value='';await load();}
   catch(err){$('signerr').textContent=err.status===400?'That email or password is wrong.':'Sign-in failed. Check your connection and try again.';}
   finally{$('signbtn').disabled=false;$('signbtn').textContent='Sign in';}
+});
+function gateMode(req){$('signin').hidden=req;$('request').hidden=!req;$('reqerr').textContent='';$('reqok').hidden=true;$('signerr').textContent='';setTimeout(()=>(req?$('r-name'):$('email')).focus(),0);}
+$('toRequest').addEventListener('click',()=>gateMode(true));
+$('toSignin').addEventListener('click',()=>gateMode(false));
+$('request').addEventListener('submit',async e=>{
+  e.preventDefault();$('reqerr').textContent='';$('reqok').hidden=true;
+  if($('r-pass').value!==$('r-pass2').value){$('reqerr').textContent='The two passwords do not match.';return;}
+  $('reqbtn').disabled=true;$('reqbtn').textContent='Sending…';
+  try{
+    const r=await fetch(CONFIG.url+'/auth/v1/signup',{method:'POST',headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
+      body:JSON.stringify({email:$('r-email').value.trim(),password:$('r-pass').value,data:{signup:'inventory',display_name:$('r-name').value.trim().slice(0,60)}})});
+    const j=await r.json().catch(()=>({})),m=String(j.msg||j.error_description||j.message||'');
+    if(!r.ok){
+      $('reqerr').textContent=/already|registered|exists/i.test(m)?'An account with that email already exists. Sign in instead, or ask Nate.':
+        /password/i.test(m)?'Pick a stronger password (at least 8 characters).':/not allowed|disabled/i.test(m)?'Requests are turned off right now. Ask Nate.':'The request did not go through. Try again in a minute.';
+      return;}
+    // The new account is pending, so the sign-in that comes with it is ended right away.
+    if(j.access_token)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+j.access_token}}).catch(()=>{});
+    ['r-pass','r-pass2'].forEach(id=>$(id).value='');$('reqok').hidden=false;
+  }catch{$('reqerr').textContent='The request did not go through. Check your connection and try again.';}
+  finally{$('reqbtn').disabled=false;$('reqbtn').textContent='Send request';}
 });
 $('signout').addEventListener('click',async()=>{const t=session&&session.access;save(null);data=null;cars=[];$('rows').innerHTML='';
   if(t)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t}}).catch(()=>{});showGate();});
