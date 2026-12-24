@@ -419,7 +419,7 @@ $('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener(
     if(e.target.closest('.ia')&&window.__jtPrompt){window.__jtPrompt.prompt();window.__jtPrompt.userChoice.then(r=>{if(r.outcome==='accepted')hide();});}
   }));
   if(ios&&notSafari)show('<b>Get the JT Inventory icon:</b> copy this page link and open it in <b>Safari</b>. Apple only lets Safari add it.');
-  else if(ios)show('<b>Put JT Inventory on your home screen.</b><br><a class="go dl" href="JT-Inventory.mobileconfig">Get the iPhone icon</a>');
+  else if(ios)show('<b>Put JT Inventory on your home screen.</b><br><a class="go dl" href="https://ieoyxcsdyyswmuoaehio.supabase.co/functions/v1/jt-profile">Get the iPhone icon</a>');
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__jtPrompt=e;show('<b>Put JT Inventory on your home screen.</b><br><button class="go ia" type="button">Install</button>');});
   window.addEventListener('appinstalled',hide);
 })();
