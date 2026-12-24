@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>JT Inventory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --asphalt:#2B2F33; --asphalt-2:#3A3F44; --stripe:#F2C200; --ink:#1C1F22; --muted:#5E656C;
+  --line:#D9DCDF; --surface:#FFFFFF; --ground:#EEF0F1;
+  --soon:#2F6FD6; --soon-bg:#E6EEFB; --whole:#6B5B95; --whole-bg:#EEEAF6; --arb:#B83A26; --arb-bg:#F9E7E3;
+  --new:#2E7D4F; --new-bg:#E3F2E9; --gone:#7A5A1E; --gone-bg:#F7EEDC;
+  --cond:'Barlow Condensed',system-ui,sans-serif; --sans:'Public Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:15px/1.45 var(--sans);color:var(--ink);background:var(--ground);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--stripe);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* Top bar: asphalt with a painted lot stripe */
+.bar{background:var(--asphalt);color:#fff;border-bottom:6px solid var(--stripe)}
+.bar-in{max-width:1280px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.brand{font:700 28px/1 var(--cond);letter-spacing:.5px}
+.brand span{color:var(--stripe)}
+.fresh{font-size:13px;color:#C9CED3;margin-right:auto}
+.fresh b{color:#fff;font-weight:600}
+.fresh.stale b{color:var(--stripe)}
+.tabs{display:flex;gap:4px}
+.tab{background:none;border:0;color:#C9CED3;padding:8px 12px;border-radius:6px;cursor:pointer;font-weight:600}
+.tab[aria-selected=true]{background:var(--asphalt-2);color:#fff}
+.out{background:none;border:1px solid #5B6167;color:#fff;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:13px}
+
+main{max-width:1280px;margin:0 auto;padding:20px}
+
+/* Lot count: the row of status counts doubles as the main filter */
+.counts{display:flex;flex-wrap:wrap;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.count{flex:1 1 150px;border:0;border-right:1px solid var(--line);background:none;padding:12px 16px;text-align:left;cursor:pointer}
+.count:last-child{border-right:0}
+.count .n{display:block;font:700 34px/1 var(--cond)}
+.count .l{font-size:13px;color:var(--muted)}
+.count[aria-pressed=true]{background:var(--asphalt);color:#fff}
+.count[aria-pressed=true] .l{color:#C9CED3}
+.count[aria-pressed=true] .n{color:var(--stripe)}
+
+.filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(120px,1fr)) auto;gap:10px;margin-bottom:12px;align-items:end}
+.filters label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
+.filters input,.filters select{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
+.clear{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 14px;cursor:pointer}
+.shown{font-size:13px;color:var(--muted);margin:4px 2px 10px}
+
+/* Inventory table */
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#F7F8F9;text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:3px solid var(--stripe)}
+th[aria-sort=ascending] button::after{content:' ▲';font-size:10px}
+th[aria-sort=descending] button::after{content:' ▼';font-size:10px}
+td{padding:10px 12px;border-bottom:1px solid #ECEEF0;vertical-align:top}
+td.c-lot{white-space:nowrap}
+tr.car{cursor:pointer}
+tr.car:hover td{background:#FAFBFB}
+tr.car[aria-expanded=true] td{background:#FFFBEA}
+.stock{font:600 19px/1 var(--cond);letter-spacing:.3px}
+.veh{font-weight:600}
+.sub{font-size:13px;color:var(--muted)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.price{font:700 24px/1 var(--cond)}
+.price.none{font:500 15px var(--sans);color:var(--muted)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.chip.lot{background:var(--new-bg);color:var(--new)}
+.chip.soon{background:var(--soon-bg);color:var(--soon)}
+.chip.whole{background:var(--whole-bg);color:var(--whole)}
+.chip.arb{background:var(--arb-bg);color:var(--arb)}
+.age.old{color:var(--arb);font-weight:600}
+.notes{max-width:280px;font-size:13px}
+.detail td{background:#FFFBEA;border-bottom:1px solid var(--line)}
+.detail dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 24px;margin:0}
+.detail dt{font-size:12px;color:var(--muted)}
+.detail dd{margin:2px 0 0;font-weight:500;word-break:break-word}
+.detail a{color:var(--soon);font-weight:600}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+
+/* Changes ledger */
+.ledger{display:grid;gap:16px}
+.imp{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.imp h2{margin:0;padding:12px 16px;font:700 22px/1.1 var(--cond);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.imp h2 small{font:400 13px var(--sans);color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr)}
+.col{padding:12px 16px;border-right:1px solid var(--line)}
+.col:last-child{border-right:0}
+.col h3{margin:0 0 8px;font-size:14px}
+.col h3 .k{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.col ul{list-style:none;margin:0;padding:0}
+.col li{padding:6px 0;border-top:1px solid #F0F1F2;display:flex;gap:10px;justify-content:space-between}
+.col li:first-child{border-top:0}
+.col li .s{font:600 16px/1.2 var(--cond)}
+.drop{color:var(--new);font-weight:600}
+.rise{color:var(--arb);font-weight:600}
+
+/* Sign-in */
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--asphalt)}
+.gate form{width:100%;max-width:360px;background:var(--surface);border-radius:12px;padding:28px;border-top:8px solid var(--stripe)}
+.gate h1{margin:0 0 4px;font:700 34px/1 var(--cond)}
+.gate p{margin:0 0 18px;color:var(--muted);font-size:14px}
+.gate label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
+.gate input{width:100%;height:42px;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.gate button{width:100%;height:44px;margin-top:18px;border:0;border-radius:8px;background:var(--asphalt);color:#fff;font-weight:700;cursor:pointer}
+.err{color:var(--arb);font-size:14px;margin-top:12px}
+.note{font-size:13px;color:var(--muted);margin-top:14px}
+
+@media (max-width:900px){
+  .filters{grid-template-columns:1fr 1fr}
+  .filters .q{grid-column:1/-1}
+  .cols{grid-template-columns:1fr}
+  .col{border-right:0;border-top:1px solid var(--line)}
+  .col:first-child{border-top:0}
+  thead{display:none}
+  table,tbody,tr,td{display:block}
+  tr.car{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px;border-bottom:1px solid #ECEEF0}
+  tr.car td{padding:0;border:0;background:none!important}
+  tr.car td.c-stock{grid-column:1}
+  tr.car td.c-price{grid-column:2;grid-row:1/3;text-align:right}
+  tr.car td.c-veh{grid-column:1}
+  tr.car td.c-status{grid-column:1/-1;margin-top:6px}
+  tr.car td.c-color,tr.car td.c-miles,tr.car td.c-age,tr.car td.c-lot{display:none}
+  tr.car td.c-notes{grid-column:1/-1;margin-top:4px}
+  tr.car[aria-expanded=true]{background:#FFFBEA}
+  .detail td{display:block}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+  <form id="signin" autocomplete="on">
+    <h1>JT Inventory</h1>
+    <p>Sign in with your DealCloser account.</p>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit" id="signbtn">Sign in</button>
+    <div class="err" id="signerr" role="alert"></div>
+    <div class="note">Forgot your password? Reset it from the DealCloser side panel, then sign in here. Sign-in lasts 12 hours.</div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="bar"><div class="bar-in">
+    <div class="brand">JT <span>Inventory</span></div>
+    <div class="fresh" id="fresh"></div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" id="t-inv" aria-selected="true" aria-controls="v-inv">Inventory</button>
+      <button class="tab" role="tab" id="t-chg" aria-selected="false" aria-controls="v-chg">Changes</button>
+    </nav>
+    <button class="out" id="signout">Sign out</button>
+  </div></header>
+
+  <main>
+    <section id="v-inv" role="tabpanel" aria-labelledby="t-inv">
+      <div class="counts" id="counts" role="group" aria-label="Filter by status"></div>
+      <div class="filters">
+        <div class="q"><label for="q">Search</label><input id="q" type="search" placeholder="Stock #, last 6 of VIN, vehicle, color or note"></div>
+        <div><label for="f-lot">Lot</label><select id="f-lot"><option value="">All lots</option><option>JT</option><option>Taz</option><option>10-or-Less</option></select></div>
+        <div><label for="f-make">Make</label><select id="f-make"><option value="">All makes</option></select></div>
+        <div><label for="f-age">Days in stock</label><select id="f-age"><option value="">Any age</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="91-">Over 90 days</option></select></div>
+        <div><label for="f-price">Price</label><select id="f-price"><option value="">Any price</option><option value="0-10000">Under $10k</option><option value="10000-20000">$10k–$20k</option><option value="20000-30000">$20k–$30k</option><option value="30000-">Over $30k</option></select></div>
+        <button class="clear" id="clear">Clear</button>
+      </div>
+      <div class="shown" id="shown" aria-live="polite"></div>
+      <div class="sheet"><table>
+        <thead><tr>
+          <th data-k="stock"><button>Stock #</button></th>
+          <th data-k="vehicle"><button>Vehicle</button></th>
+          <th data-k="color"><button>Color</button></th>
+          <th data-k="odometer" class="num"><button>Miles</button></th>
+          <th data-k="age" class="num"><button>Days</button></th>
+          <th data-k="lot"><button>Lot</button></th>
+          <th data-k="status"><button>Status</button></th>
+          <th data-k="price" class="num"><button>Price</button></th>
+          <th>Notes</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+    </section>
+
+    <section id="v-chg" role="tabpanel" aria-labelledby="t-chg" hidden>
+      <div class="ledger" id="ledger"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+'use strict';
+const CONFIG={url:'https://ieoyxcsdyyswmuoaehio.supabase.co',key:'sb_publishable_YyqC-n7CoyguIOYKwE_Chg_e4bWVXDC'};
+const KEY='jtinv.session',MAX_AGE=12*3600*1000;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US'):'';
+const miles=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'';
+const when=iso=>iso?new Date(iso).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+const lotOf=s=>/^J/i.test(s)?'JT':/^T/i.test(s)?'Taz':/^\d/.test(s)?'10-or-Less':'';
+
+// ---------- session ----------
+let session=null;
+try{session=JSON.parse(localStorage.getItem(KEY)||'null');}catch{session=null;}
+const save=s=>{session=s;try{s?localStorage.setItem(KEY,JSON.stringify(s)):localStorage.removeItem(KEY);}catch{}};
+function keep(t,at){return {access:t.access_token,refresh:t.refresh_token,exp:Date.now()+Math.max(60,t.expires_in||3600)*1000,at};}
+async function auth(path,body){
+  const r=await fetch(CONFIG.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error_description||j.msg||'Sign-in failed'),{status:r.status});return j;
+}
+async function token(){
+  if(!session)return null;
+  if(Date.now()-session.at>MAX_AGE){save(null);return null;}
+  if(Date.now()>session.exp-60000){
+    try{save(keep(await auth('token?grant_type=refresh_token',{refresh_token:session.refresh}),session.at));}
+    catch{save(null);return null;}
+  }
+  return session.access;
+}
+
+// ---------- data ----------
+let data=null,cars=[],view={status:'',sort:'stock',dir:1,open:''};
+function statusOf(c){
+  if(c.arb)return {k:'arb',label:'Arbitration'};
+  if(/wholesale/i.test(c.disp||''))return {k:'whole',label:'Wholesale'};
+  const p=String(c.coming||'').toLowerCase();
+  if(p==='coming soon'||p==='no pictures')return {k:'soon',label:c.recon?'Coming soon ('+c.recon+')':'Coming soon'};
+  return {k:'lot',label:'On the lot'};
+}
+async function load(){
+  const t=await token();if(!t)return showGate();
+  const r=await fetch(CONFIG.url+'/rest/v1/rpc/dc_inventory_view',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:'{}'});
+  if(r.status===401||r.status===403){save(null);return showGate('Your sign-in ended. Sign in again.');}
+  if(!r.ok){const j=await r.json().catch(()=>({}));if(/sign in/i.test(j.message||'')){save(null);return showGate('Your 12-hour sign-in ended. Sign in again.');}
+    $('shown').textContent='Inventory could not load ('+r.status+'). Reload the page to try again.';return;}
+  data=await r.json();
+  cars=(data.cars||[]).map(c=>{const st=statusOf(c);return {...c,lot:lotOf(c.stock),status:st.label,sk:st.k,adv:Number.isFinite(c.price)?c.price+(data.doc_fee||0):null};});
+  const makes=[...new Set(cars.map(c=>c.make).filter(Boolean))].sort();
+  $('f-make').innerHTML='<option value="">All makes</option>'+makes.map(m=>'<option>'+esc(m)+'</option>').join('');
+  const imp=data.sync&&data.sync.imported_at,old=imp&&Date.now()-Date.parse(imp)>4*86400000;
+  $('fresh').className='fresh'+(old?' stale':'');
+  $('fresh').innerHTML=imp?'vAuto import <b>'+esc(when(imp))+'</b>'+(old?' (over 4 days old)':'')+', checked '+esc(when(data.sync.synced_at)):'No vAuto import yet';
+  showApp();render();renderChanges();
+}
+
+// ---------- inventory view ----------
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),lot=$('f-lot').value,make=$('f-make').value,age=$('f-age').value,price=$('f-price').value;
+  const range=(v,spec)=>{if(!spec)return true;if(!Number.isFinite(v))return false;const [a,b]=spec.split('-');return v>=Number(a)&&(b===''||v<=Number(b));};
+  return cars.filter(c=>(!view.status||c.sk===view.status)&&(!lot||c.lot===lot)&&(!make||c.make===make)&&range(c.age,age)&&range(c.adv,price)&&
+    (!q||[c.stock,c.vin.slice(-6),c.vin,c.vehicle,c.color,c.notes,c.status].some(x=>String(x||'').toLowerCase().includes(q))));
+}
+function render(){
+  const base=cars,count=k=>base.filter(c=>!k||c.sk===k).length;
+  const opts=[['','All cars'],['lot','On the lot'],['soon','Coming soon'],['whole','Wholesale'],['arb','Arbitration']];
+  $('counts').innerHTML=opts.map(([k,l])=>'<button class="count" data-s="'+k+'" aria-pressed="'+(view.status===k)+'"><span class="n">'+count(k)+'</span><span class="l">'+l+'</span></button>').join('');
+  const list=filtered().sort((a,b)=>{const x=a[view.sort],y=b[view.sort];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*view.dir;});
+  document.querySelectorAll('th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===view.sort?(view.dir>0?'ascending':'descending'):'none'));
+  $('shown').textContent=list.length===cars.length?cars.length+' cars':list.length+' of '+cars.length+' cars';
+  if(!list.length){$('rows').innerHTML='<tr><td colspan="9" class="empty">No cars match. Clear a filter or change the search.</td></tr>';return;}
+  $('rows').innerHTML=list.map(c=>{
+    const open=view.open===c.stock;
+    const row='<tr class="car" tabindex="0" data-stock="'+esc(c.stock)+'" aria-expanded="'+open+'">'+
+      '<td class="c-stock"><span class="stock">'+esc(c.stock)+'</span></td>'+
+      '<td class="c-veh"><div class="veh">'+esc(c.vehicle||[c.year,c.make,c.model].filter(Boolean).join(' '))+'</div><div class="sub">VIN …'+esc(c.vin.slice(-6))+'</div></td>'+
+      '<td class="c-color">'+esc(c.color)+'</td>'+
+      '<td class="c-miles num">'+miles(c.odometer)+'</td>'+
+      '<td class="c-age num"><span class="age'+(c.age>90?' old':'')+'">'+(Number.isFinite(c.age)?c.age:'')+'</span></td>'+
+      '<td class="c-lot">'+esc(c.lot)+'</td>'+
+      '<td class="c-status"><span class="chip '+c.sk+'">'+esc(c.status)+'</span></td>'+
+      '<td class="c-price num">'+(c.adv?'<span class="price">'+money(c.adv)+'</span>':'<span class="price none">No price</span>')+'</td>'+
+      '<td class="c-notes notes">'+esc(c.notes)+'</td></tr>';
+    if(!open)return row;
+    const link='https://www.jtautogroup.com/all-inventory/index.htm?search='+encodeURIComponent(c.stock);
+    return row+'<tr class="detail"><td colspan="9"><dl>'+
+      '<div><dt>Full VIN</dt><dd>'+esc(c.vin)+'</dd></div>'+
+      '<div><dt>Price</dt><dd>'+(c.adv?money(c.price)+' vAuto + '+money(data.doc_fee)+' doc fee = '+money(c.adv):'No price in vAuto')+'</dd></div>'+
+      '<div><dt>Miles</dt><dd>'+(miles(c.odometer)||'Not listed')+'</dd></div>'+
+      '<div><dt>Days in stock</dt><dd>'+(Number.isFinite(c.age)?c.age:'Not listed')+'</dd></div>'+
+      '<div><dt>Retail or wholesale</dt><dd>'+esc(c.disp||'Not listed')+(c.arb?', in arbitration':'')+'</dd></div>'+
+      '<div><dt>Website</dt><dd>'+(c.sk==='lot'||c.sk==='soon'?'<a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open listing</a>':'Not listed for retail')+'</dd></div>'+
+      (c.notes?'<div><dt>Notes</dt><dd>'+esc(c.notes)+'</dd></div>':'')+
+      '</dl></td></tr>';
+  }).join('');
+}
+
+// ---------- changes view ----------
+function renderChanges(){
+  const ch=data.changes||[];
+  if(!ch.length){$('ledger').innerHTML='<div class="imp"><div class="empty">No changes recorded yet. After the next vAuto paste (Mon, Wed or Fri), new arrivals, removed cars and price changes show up here.</div></div>';return;}
+  const groups=new Map();ch.forEach(c=>{if(!groups.has(c.at))groups.set(c.at,[]);groups.get(c.at).push(c);});
+  const fee=data.doc_fee||0;
+  $('ledger').innerHTML=[...groups].map(([at,list])=>{
+    const by=k=>list.filter(c=>c.kind===k);
+    const item=c=>'<li><span><span class="s">'+esc(c.stock)+'</span> <span class="sub">'+esc(c.vehicle)+'</span></span>'+
+      (c.kind==='price'?'<span class="'+(c.new_price<c.old_price?'drop':'rise')+'">'+money(c.new_price+fee)+' <span class="sub">'+(c.new_price<c.old_price?'down ':'up ')+money(Math.abs(c.new_price-c.old_price))+'</span></span>':
+       c.kind==='new'?'<span>'+(c.new_price?money(c.new_price+fee):'')+'</span>':'<span class="sub">'+(c.old_price?money(c.old_price+fee):'')+'</span>')+'</li>';
+    const col=(k,title,color,empty)=>{const l=by(k);return '<div class="col"><h3><span class="k" style="background:'+color+'"></span>'+title+' ('+l.length+')</h3>'+(l.length?'<ul>'+l.map(item).join('')+'</ul>':'<div class="sub">'+empty+'</div>')+'</div>';};
+    return '<section class="imp"><h2>vAuto import '+esc(when(at))+'<small>compared with the import before it</small></h2><div class="cols">'+
+      col('new','New arrivals','var(--new)','None')+col('removed','Gone from inventory','var(--gone)','None')+col('price','Price changes','var(--soon)','None')+'</div></section>';
+  }).join('');
+}
+
+// ---------- screens and events ----------
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('signerr').textContent=msg||'';setTimeout(()=>$('email').focus(),0);}
+function showApp(){$('gate').hidden=true;$('app').hidden=false;}
+$('signin').addEventListener('submit',async e=>{
+  e.preventDefault();$('signerr').textContent='';$('signbtn').disabled=true;$('signbtn').textContent='Signing in…';
+  try{save(keep(await auth('token?grant_type=password',{email:$('email').value.trim(),password:$('password').value}),Date.now()));$('password').value='';await load();}
+  catch(err){$('signerr').textContent=err.status===400?'That email or password is wrong.':'Sign-in failed. Check your connection and try again.';}
+  finally{$('signbtn').disabled=false;$('signbtn').textContent='Sign in';}
+});
+$('signout').addEventListener('click',async()=>{const t=session&&session.access;save(null);data=null;cars=[];$('rows').innerHTML='';
+  if(t)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t}}).catch(()=>{});showGate();});
+$('counts').addEventListener('click',e=>{const b=e.target.closest('.count');if(!b)return;view.status=b.dataset.s;render();});
+['q','f-lot','f-make','f-age','f-price'].forEach(id=>$(id).addEventListener('input',render));
+$('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price'].forEach(id=>$(id).value='');view.status='';render();});
+document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;view.dir=view.sort===k?-view.dir:1;view.sort=k;render();});
+function toggle(tr){const s=tr.dataset.stock;view.open=view.open===s?'':s;render();const again=document.querySelector('tr.car[data-stock="'+CSS.escape(s)+'"]');if(again)again.focus();}
+$('rows').addEventListener('click',e=>{if(e.target.closest('a'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
+$('rows').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr.car');if(tr){e.preventDefault();toggle(tr);}});
+function tab(which){const inv=which==='inv';$('t-inv').setAttribute('aria-selected',inv);$('t-chg').setAttribute('aria-selected',!inv);$('v-inv').hidden=!inv;$('v-chg').hidden=inv;}
+$('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener('click',()=>tab('chg'));
+setInterval(()=>{if(data&&!document.hidden)load();},5*60*1000);
+load();
+})();
+</script>
+</body>
+</html>
