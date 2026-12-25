@@ -176,7 +176,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
     <button type="submit" id="signbtn">Sign in</button>
     <div class="err" id="signerr" role="alert"></div>
     <div class="note">New here? <button type="button" class="linkish" id="toRequest">Request access</button></div>
-    <div class="note">Forgot your password? Reset it from the DealCloser side panel, or ask Nate. Sign-in lasts 12 hours.</div>
+    <div class="note">Forgot your password? Reset it from the DealCloser side panel, or ask Nate. You stay signed in for 30 days.</div>
   </form>
   <form id="request" autocomplete="on" hidden>
     <h1>Request access</h1>
@@ -246,7 +246,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 (function(){
 'use strict';
 const CONFIG={url:'https://ieoyxcsdyyswmuoaehio.supabase.co',key:'sb_publishable_YyqC-n7CoyguIOYKwE_Chg_e4bWVXDC'};
-const KEY='jtinv.session',MAX_AGE=12*3600*1000;
+const KEY='jtinv.session',MAX_AGE=30*86400000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number.isFinite(n)?'$'+n.toLocaleString('en-US'):'';
@@ -289,7 +289,7 @@ async function load(){
   if(!r.ok){const j=await r.json().catch(()=>({})),m=j.message||'';
     if(/access pending/i.test(m)){save(null);return showGate('Your request is waiting for Nate to approve it.');}
     if(/access off/i.test(m)){save(null);return showGate('This account does not have the inventory page. Ask Nate to switch it on.');}
-    if(/sign in/i.test(m)){save(null);return showGate('Your 12-hour sign-in ended. Sign in again.');}
+    if(/sign in/i.test(m)){save(null);return showGate('Your 30-day sign-in ended. Sign in again.');}
     $('shown').textContent='Inventory could not load ('+r.status+'). Reload the page to try again.';return;}
   data=await r.json();
   cars=(data.cars||[]).map(c=>{const st=statusOf(c);return {...c,lot:lotOf(c.stock),status:st.label,sk:st.k,adv:Number.isFinite(c.price)?c.price+(data.doc_fee||0):null};});
