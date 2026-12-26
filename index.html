@@ -100,7 +100,12 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .photos{margin-top:14px}
 .photos .head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
 .photos .head b{color:var(--ink,#1A1D21)}
-.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.strip-wrap{position:relative;width:0;min-width:100%}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory;scroll-behavior:smooth}
+.strip-nav{position:absolute;top:50%;transform:translateY(-60%);width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.92);font:600 20px/1 inherit;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.strip-nav.prev{left:6px}.strip-nav.next{right:6px}
+.strip-nav:disabled{opacity:0;pointer-events:none}
+@media (hover:hover) and (pointer:fine){.strip-nav{display:flex}}
 .strip a{flex:none;scroll-snap-align:start}
 .strip img{height:150px;width:auto;border-radius:6px;display:block;background:#ECEEF0}
 .grab{font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
@@ -375,7 +380,7 @@ function photoBlock(c){
   const btn=(c.sk==='lot'||c.sk==='soon')?(ext?'<button class="grab" type="button" data-grab="'+esc(c.stock)+'"'+(grabbing?' disabled':'')+'>'+(grabbing===c.stock?'Getting photos…':list.length?'Grab photos again':'Grab photos')+'</button>':
     '<span>Open this page in Chrome with DealCloser to grab photos.</span>'):'';
   const note=grabNote[c.stock]?'<span>'+esc(grabNote[c.stock])+'</span>':'';
-  return '<div class="photos"><div class="head">'+state+btn+note+'</div>'+(list.length?'<div class="strip">'+list.map((u,i)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" alt="Photo '+(i+1)+'" src="'+esc(u)+'"></a>').join('')+'</div>':'')+'</div>';
+  return '<div class="photos"><div class="head">'+state+btn+note+'</div>'+(list.length?'<div class="strip-wrap"><button type="button" class="strip-nav prev" data-nav="-1" aria-label="Previous photos">&#8249;</button><button type="button" class="strip-nav next" data-nav="1" aria-label="Next photos">&#8250;</button><div class="strip">'+list.map((u,i)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" alt="Photo '+(i+1)+'" src="'+esc(u)+'"></a>').join('')+'</div></div>':'')+'</div>';
 }
 async function grab(stock){
   if(grabbing)return;grabbing=stock;grabNote[stock]='';render();
@@ -500,7 +505,13 @@ $('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price'
 document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;view.dir=view.sort===k?-view.dir:1;view.sort=k;render();});
 function toggle(tr){const s=tr.dataset.stock;view.open=view.open===s?'':s;render();const again=document.querySelector('tr.car[data-stock="'+CSS.escape(s)+'"]');if(again)again.focus();}
 $('rows').addEventListener('change',e=>{const v=e.target.closest('input[data-vid]');if(v&&v.files&&v.files.length)uploadVideos(v.dataset.vid,v.files);});
-$('rows').addEventListener('click',e=>{if(e.target.closest('.vbtn'))return;const g=e.target.closest('[data-grab]');if(g){grab(g.dataset.grab);return;}if(e.target.closest('a')||e.target.closest('tr.detail'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
+// v0.39.1: desktop photo scrolling. Arrow buttons page through the strip; the mouse wheel scrolls it sideways.
+function navState(w){const s=w.querySelector('.strip');if(!s)return;w.querySelector('.prev').disabled=s.scrollLeft<=2;w.querySelector('.next').disabled=s.scrollLeft+s.clientWidth>=s.scrollWidth-2;}
+function navAll(){document.querySelectorAll('.strip-wrap').forEach(w=>{navState(w);const s=w.querySelector('.strip');if(!s.dataset.nav){s.dataset.nav='1';s.addEventListener('scroll',()=>navState(w),{passive:true});
+  s.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&s.scrollWidth>s.clientWidth){const end=e.deltaY>0?s.scrollLeft+s.clientWidth>=s.scrollWidth-2:s.scrollLeft<=2;if(!end){e.preventDefault();s.scrollBy({left:e.deltaY,behavior:'auto'});}}},{passive:false});
+  s.querySelectorAll('img').forEach(i=>i.addEventListener('load',()=>navState(w),{once:true}));}});}
+new MutationObserver(navAll).observe($('rows'),{childList:true,subtree:true});
+$('rows').addEventListener('click',e=>{const nb=e.target.closest('[data-nav]');if(nb){const s=nb.parentElement.querySelector('.strip');s.scrollBy({left:Number(nb.dataset.nav)*Math.max(200,s.clientWidth*0.8)});return;}if(e.target.closest('.vbtn'))return;const g=e.target.closest('[data-grab]');if(g){grab(g.dataset.grab);return;}if(e.target.closest('a')||e.target.closest('tr.detail'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
 $('rows').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr.car');if(tr){e.preventDefault();toggle(tr);}});
 function tab(which){const inv=which==='inv';$('t-inv').setAttribute('aria-selected',inv);$('t-chg').setAttribute('aria-selected',!inv);$('v-inv').hidden=!inv;$('v-chg').hidden=inv;}
 $('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener('click',()=>tab('chg'));
