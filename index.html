@@ -106,6 +106,13 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .grab{font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
 .grab:disabled{opacity:.6;cursor:wait}
 .need{color:var(--arb);font-weight:600}
+.videos{margin-top:14px}
+.videos ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.videos a{color:inherit}
+.vbtn{position:relative;overflow:hidden;display:inline-block}
+.vbtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.vmsg{font-size:13px;color:var(--muted)}
+.vmsg.err{color:var(--arb);font-weight:600}
 
 /* Changes ledger */
 .ledger{display:grid;gap:16px}
@@ -350,7 +357,7 @@ function render(){
       '<div><dt>Retail or wholesale</dt><dd>'+esc(c.disp||'Not listed')+(c.arb?', in arbitration':'')+'</dd></div>'+
       '<div><dt>Website</dt><dd>'+(c.sk==='lot'||c.sk==='soon'?'<a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open listing</a>':'Not listed for retail')+'</dd></div>'+
       (c.notes?'<div><dt>Notes</dt><dd>'+esc(c.notes)+'</dd></div>':'')+
-      '</dl>'+photoBlock(c)+'</td></tr>';
+      '</dl>'+photoBlock(c)+videoBlock(c)+'</td></tr>';
   }).join('');
 }
 
@@ -376,6 +383,66 @@ async function grab(stock){
   grabbing='';
   grabNote[stock]=r&&r.ok?'Saved '+r.photos+' photos.':(r&&r.error)||'DealCloser did not answer. Reload the page and try again.';
   if(r&&r.ok)await load();else render();
+}
+
+// v0.39.0: walkaround videos. Picked from the camera roll (several at once); each goes straight from the phone
+// to the car's Google Drive folder through a one-file upload link that the Apps Script web app opens after
+// checking this sign-in. The same video (name, size, date) is never added twice.
+const VIDEO_APP='https://script.google.com/macros/s/AKfycbxIUye-20iD0Cam_maqOyNNIwg3Uzjdv1m7MOGsCmO7i1lDXfpxZe2PsqRbuCUJ4O2t/exec';
+const CHUNK=8*1024*1024;
+let vstate={};
+const fmtMB=b=>b>=1073741824?(b/1073741824).toFixed(1)+' GB':Math.max(1,Math.round(b/1048576))+' MB';
+async function fingerprint(f){const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(f.name+'|'+f.size+'|'+f.lastModified));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);}
+function videoBlock(c){
+  const list=c.videos||[],st=vstate[c.stock]||{};
+  const items=list.map(v=>'<li><a href="https://drive.google.com/file/d/'+encodeURIComponent(v.id)+'/view" target="_blank" rel="noopener noreferrer">'+esc(v.name)+'</a> <span class="vmsg">'+(v.bytes?fmtMB(v.bytes):'')+'</span></li>').join('');
+  const btn=st.busy?'':'<label class="grab vbtn">Add walkaround videos<input type="file" accept="video/*" multiple data-vid="'+esc(c.stock)+'" aria-label="Add walkaround videos for '+esc(c.stock)+'"></label>';
+  return '<div class="videos"><div class="head" style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px">'+
+    (list.length?'<b>'+list.length+' walkaround video'+(list.length>1?'s':'')+'</b>':'<span class="vmsg">No walkaround videos yet</span>')+btn+
+    (st.msg?'<span class="vmsg'+(st.err?' err':'')+'">'+esc(st.msg)+'</span>':'')+'</div>'+(items?'<ul>'+items+'</ul>':'')+'</div>';
+}
+function putChunk(url,file,start,end){
+  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);
+    x.setRequestHeader('Content-Range','bytes '+start+'-'+(end-1)+'/'+file.size);
+    x.upload.onprogress=e=>{if(e.lengthComputable)putChunk.onprogress&&putChunk.onprogress(start+e.loaded);};
+    x.onload=()=>res(x);x.onerror=()=>rej(new Error('The upload was interrupted. Check the connection and try again.'));x.send(file.slice(start,end));});
+}
+async function sendFile(url,file,onp){
+  putChunk.onprogress=onp;
+  for(let start=0;start<file.size;){
+    const end=Math.min(file.size,start+CHUNK);const x=await putChunk(url,file,start,end);
+    if(x.status===200||x.status===201)return JSON.parse(x.responseText||'{}');
+    if(x.status!==308)throw new Error('Google Drive refused the upload ('+x.status+').');
+    const r=x.getResponseHeader('Range');start=r?Number(r.split('-')[1])+1:end;
+  }
+  throw new Error('The upload did not finish.');
+}
+async function uploadVideos(stock,picked){
+  const files=[...picked].filter(f=>/^video\//.test(f.type||''));
+  if(!files.length){vstate[stock]={msg:'Pick video files.',err:true};return render();}
+  if(!VIDEO_APP.startsWith('https://')){vstate[stock]={msg:'Video uploads are not switched on yet.',err:true};return render();}
+  vstate[stock]={busy:true,msg:'Checking '+files.length+' video'+(files.length>1?'s':'')+'…'};render();
+  window.onbeforeunload=()=>'Videos are still uploading.';
+  try{
+    const t=await token();if(!t)throw new Error('Your sign-in ended. Sign in again.');
+    const fps=await Promise.all(files.map(fingerprint));
+    const r=await fetch(VIDEO_APP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'video_start',token:t,stock,files:files.map((f,i)=>({name:f.name,size:f.size,type:f.type,fp:fps[i]}))})});
+    const j=await r.json().catch(()=>({ok:false,error:'The upload service did not answer.'}));
+    if(!j.ok)throw new Error(j.error||'The upload could not start.');
+    const ups=j.uploads||[],total=ups.reduce((s,u)=>s+files[fps.indexOf(u.fp)].size,0);let doneBytes=0,saved=0;
+    for(let k=0;k<ups.length;k++){
+      const u=ups[k],f=files[fps.indexOf(u.fp)];
+      const out=await sendFile(u.url,f,b=>{vstate[stock]={busy:true,msg:'Uploading '+(k+1)+' of '+ups.length+' · '+Math.floor((doneBytes+b)/Math.max(1,total)*100)+'%'};render();});
+      doneBytes+=f.size;
+      const t2=await token();
+      await fetch(CONFIG.url+'/rest/v1/rpc/dc_video_add',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t2,'Content-Type':'application/json'},body:JSON.stringify({p_stock:stock,p_drive_id:out.id,p_name:out.name||u.name,p_bytes:f.size,p_fingerprint:u.fp})});
+      saved++;
+    }
+    const skip=(j.skipped||[]).length;
+    vstate[stock]={msg:(saved?'Uploaded '+saved+' video'+(saved>1?'s':'')+'.':'Nothing new to upload.')+(skip?' Skipped '+skip+' already uploaded.':'')};
+    await load();
+  }catch(e){vstate[stock]={msg:String(e.message||e),err:true};render();}
+  finally{window.onbeforeunload=null;}
 }
 
 // ---------- changes view ----------
@@ -432,7 +499,8 @@ $('counts').addEventListener('click',e=>{const b=e.target.closest('.count');if(!
 $('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price','f-photo'].forEach(id=>$(id).value='');view.status='';render();});
 document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;view.dir=view.sort===k?-view.dir:1;view.sort=k;render();});
 function toggle(tr){const s=tr.dataset.stock;view.open=view.open===s?'':s;render();const again=document.querySelector('tr.car[data-stock="'+CSS.escape(s)+'"]');if(again)again.focus();}
-$('rows').addEventListener('click',e=>{const g=e.target.closest('[data-grab]');if(g){grab(g.dataset.grab);return;}if(e.target.closest('a')||e.target.closest('tr.detail'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
+$('rows').addEventListener('change',e=>{const v=e.target.closest('input[data-vid]');if(v&&v.files&&v.files.length)uploadVideos(v.dataset.vid,v.files);});
+$('rows').addEventListener('click',e=>{if(e.target.closest('.vbtn'))return;const g=e.target.closest('[data-grab]');if(g){grab(g.dataset.grab);return;}if(e.target.closest('a')||e.target.closest('tr.detail'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
 $('rows').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr.car');if(tr){e.preventDefault();toggle(tr);}});
 function tab(which){const inv=which==='inv';$('t-inv').setAttribute('aria-selected',inv);$('t-chg').setAttribute('aria-selected',!inv);$('v-inv').hidden=!inv;$('v-chg').hidden=inv;}
 $('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener('click',()=>tab('chg'));
