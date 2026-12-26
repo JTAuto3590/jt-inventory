@@ -57,7 +57,7 @@ main{max-width:1280px;margin:0 auto;padding:20px}
 .count[aria-pressed=true] .l{color:#C9CED3}
 .count[aria-pressed=true] .n{color:var(--stripe)}
 
-.filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(4,minmax(120px,1fr)) auto;gap:10px;margin-bottom:12px;align-items:end}
+.filters{display:grid;grid-template-columns:minmax(220px,2fr) repeat(5,minmax(110px,1fr)) auto;gap:10px;margin-bottom:12px;align-items:end}
 .filters label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
 .filters input,.filters select{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
 .clear{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 14px;cursor:pointer}
@@ -95,6 +95,17 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .detail dd{margin:2px 0 0;font-weight:500;word-break:break-word}
 .detail a{color:var(--soon);font-weight:600}
 .empty{padding:40px;text-align:center;color:var(--muted)}
+.thumb{width:56px;height:42px;object-fit:cover;border-radius:4px;background:#ECEEF0;flex:none}
+.veh-wrap{display:flex;gap:10px;align-items:center}
+.photos{margin-top:14px}
+.photos .head{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.photos .head b{color:var(--ink,#1A1D21)}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.strip a{flex:none;scroll-snap-align:start}
+.strip img{height:150px;width:auto;border-radius:6px;display:block;background:#ECEEF0}
+.grab{font:inherit;font-size:13px;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.grab:disabled{opacity:.6;cursor:wait}
+.need{color:var(--arb);font-weight:600}
 
 /* Changes ledger */
 .ledger{display:grid;gap:16px}
@@ -217,6 +228,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
         <div><label for="f-make">Make</label><select id="f-make"><option value="">All makes</option></select></div>
         <div><label for="f-age">Days in stock</label><select id="f-age"><option value="">Any age</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="91-">Over 90 days</option></select></div>
         <div><label for="f-price">Price</label><select id="f-price"><option value="">Any price</option><option value="0-10000">Under $10k</option><option value="10000-20000">$10k–$20k</option><option value="20000-30000">$20k–$30k</option><option value="30000-">Over $30k</option></select></div>
+        <div><label for="f-photo">Photos</label><select id="f-photo"><option value="">Any</option><option value="need">Needs photos</option><option value="have">Has photos</option></select></div>
         <button class="clear" id="clear">Clear</button>
       </div>
       <div class="shown" id="shown" aria-live="polite"></div>
@@ -303,9 +315,9 @@ async function load(){
 
 // ---------- inventory view ----------
 function filtered(){
-  const q=$('q').value.trim().toLowerCase(),lot=$('f-lot').value,make=$('f-make').value,age=$('f-age').value,price=$('f-price').value;
+  const q=$('q').value.trim().toLowerCase(),lot=$('f-lot').value,make=$('f-make').value,age=$('f-age').value,price=$('f-price').value,photo=$('f-photo').value;
   const range=(v,spec)=>{if(!spec)return true;if(!Number.isFinite(v))return false;const [a,b]=spec.split('-');return v>=Number(a)&&(b===''||v<=Number(b));};
-  return cars.filter(c=>(!view.status||c.sk===view.status)&&(!lot||c.lot===lot)&&(!make||c.make===make)&&range(c.age,age)&&range(c.adv,price)&&
+  return cars.filter(c=>(!view.status||c.sk===view.status)&&(!lot||c.lot===lot)&&(!make||c.make===make)&&range(c.age,age)&&range(c.adv,price)&&(!photo||(photo==='need'?c.needs_photos:(c.photos||[]).length>0))&&
     (!q||[c.stock,c.vin.slice(-6),c.vin,c.vehicle,c.color,c.notes,c.status].some(x=>String(x||'').toLowerCase().includes(q))));
 }
 function render(){
@@ -320,7 +332,7 @@ function render(){
     const open=view.open===c.stock;
     const row='<tr class="car" tabindex="0" data-stock="'+esc(c.stock)+'" aria-expanded="'+open+'">'+
       '<td class="c-stock"><span class="stock">'+esc(c.stock)+'</span></td>'+
-      '<td class="c-veh"><div class="veh">'+esc(c.vehicle||[c.year,c.make,c.model].filter(Boolean).join(' '))+'</div><div class="sub">VIN …'+esc(c.vin.slice(-6))+'</div></td>'+
+      '<td class="c-veh"><div class="veh-wrap">'+((c.photos||[]).length?'<img class="thumb" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(c.photos[0])+'">':'')+'<div><div class="veh">'+esc(c.vehicle||[c.year,c.make,c.model].filter(Boolean).join(' '))+'</div><div class="sub">VIN …'+esc(c.vin.slice(-6))+'</div></div></div></td>'+
       '<td class="c-color">'+esc(c.color)+'</td>'+
       '<td class="c-miles num">'+miles(c.odometer)+'</td>'+
       '<td class="c-age num"><span class="age'+(c.age>90?' old':'')+'">'+(Number.isFinite(c.age)?c.age:'')+'</span></td>'+
@@ -338,8 +350,32 @@ function render(){
       '<div><dt>Retail or wholesale</dt><dd>'+esc(c.disp||'Not listed')+(c.arb?', in arbitration':'')+'</dd></div>'+
       '<div><dt>Website</dt><dd>'+(c.sk==='lot'||c.sk==='soon'?'<a href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open listing</a>':'Not listed for retail')+'</dd></div>'+
       (c.notes?'<div><dt>Notes</dt><dd>'+esc(c.notes)+'</dd></div>':'')+
-      '</dl></td></tr>';
+      '</dl>'+photoBlock(c)+'</td></tr>';
   }).join('');
+}
+
+// v0.37.0: photos. Saved links come from the car's page on jtautogroup.com, one car per "Grab photos" click,
+// through the DealCloser extension. vAuto's Photo Count says when a car needs them (again).
+const EXT_ID='klklcencbllipggigbmjclhmkmgahiln';
+let ext=false,grabbing='',grabNote={};
+function extSend(msg){return new Promise(res=>{try{chrome.runtime.sendMessage(EXT_ID,msg,r=>{void chrome.runtime.lastError;res(r||null);});}catch{res(null);}});}
+if(window.chrome&&chrome.runtime&&chrome.runtime.sendMessage)extSend({action:'ping'}).then(r=>{ext=!!(r&&r.ok);if(ext&&data)render();});
+function photoBlock(c){
+  const list=c.photos||[],n=c.photo_count;
+  const state=c.needs_photos?'<span class="need">'+(list.length?'vAuto now has '+n+' photos. Grab them again.':'Needs photos (vAuto has '+n+')')+'</span>':
+    list.length?'<b>'+list.length+' photo'+(list.length>1?'s':'')+'</b>'+(c.photos_at?' saved '+esc(when(c.photos_at)):''):
+    (n===0?'vAuto has no photos for this car yet':'No photos saved');
+  const btn=(c.sk==='lot'||c.sk==='soon')?(ext?'<button class="grab" type="button" data-grab="'+esc(c.stock)+'"'+(grabbing?' disabled':'')+'>'+(grabbing===c.stock?'Getting photos…':list.length?'Grab photos again':'Grab photos')+'</button>':
+    '<span>Open this page in Chrome with DealCloser to grab photos.</span>'):'';
+  const note=grabNote[c.stock]?'<span>'+esc(grabNote[c.stock])+'</span>':'';
+  return '<div class="photos"><div class="head">'+state+btn+note+'</div>'+(list.length?'<div class="strip">'+list.map((u,i)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" referrerpolicy="no-referrer" alt="Photo '+(i+1)+'" src="'+esc(u)+'"></a>').join('')+'</div>':'')+'</div>';
+}
+async function grab(stock){
+  if(grabbing)return;grabbing=stock;grabNote[stock]='';render();
+  const r=await extSend({action:'grabPhotos',stock});
+  grabbing='';
+  grabNote[stock]=r&&r.ok?'Saved '+r.photos+' photos.':(r&&r.error)||'DealCloser did not answer. Reload the page and try again.';
+  if(r&&r.ok)await load();else render();
 }
 
 // ---------- changes view ----------
@@ -392,11 +428,11 @@ $('request').addEventListener('submit',async e=>{
 $('signout').addEventListener('click',async()=>{const t=session&&session.access;save(null);data=null;cars=[];$('rows').innerHTML='';
   if(t)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t}}).catch(()=>{});showGate();});
 $('counts').addEventListener('click',e=>{const b=e.target.closest('.count');if(!b)return;view.status=b.dataset.s;render();});
-['q','f-lot','f-make','f-age','f-price'].forEach(id=>$(id).addEventListener('input',render));
-$('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price'].forEach(id=>$(id).value='');view.status='';render();});
+['q','f-lot','f-make','f-age','f-price','f-photo'].forEach(id=>$(id).addEventListener('input',render));
+$('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price','f-photo'].forEach(id=>$(id).value='');view.status='';render();});
 document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;view.dir=view.sort===k?-view.dir:1;view.sort=k;render();});
 function toggle(tr){const s=tr.dataset.stock;view.open=view.open===s?'':s;render();const again=document.querySelector('tr.car[data-stock="'+CSS.escape(s)+'"]');if(again)again.focus();}
-$('rows').addEventListener('click',e=>{if(e.target.closest('a'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
+$('rows').addEventListener('click',e=>{const g=e.target.closest('[data-grab]');if(g){grab(g.dataset.grab);return;}if(e.target.closest('a')||e.target.closest('tr.detail'))return;const tr=e.target.closest('tr.car');if(tr)toggle(tr);});
 $('rows').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const tr=e.target.closest('tr.car');if(tr){e.preventDefault();toggle(tr);}});
 function tab(which){const inv=which==='inv';$('t-inv').setAttribute('aria-selected',inv);$('t-chg').setAttribute('aria-selected',!inv);$('v-inv').hidden=!inv;$('v-chg').hidden=inv;}
 $('t-inv').addEventListener('click',()=>tab('inv'));$('t-chg').addEventListener('click',()=>tab('chg'));
