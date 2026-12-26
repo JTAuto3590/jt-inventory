@@ -338,7 +338,12 @@ async function load(){
   const imp=data.sync&&data.sync.imported_at,old=imp&&Date.now()-Date.parse(imp)>4*86400000;
   $('fresh').className='fresh'+(old?' stale':'');
   $('fresh').innerHTML=imp?'vAuto import <b>'+esc(when(imp))+'</b>'+(old?' (over 4 days old)':'')+', checked '+esc(when(data.sync.synced_at)):'No vAuto import yet';
-  showApp();render();renderChanges();
+  showApp();
+  // v0.40.0: links like ?stock=J7002 (from DealCloser's vehicle card) open that car, once per page load.
+  const want=new URLSearchParams(location.search).get('stock');
+  if(want&&!load.deep){load.deep=true;const st=want.trim().toUpperCase();if(cars.some(c=>c.stock===st)){$('q').value=st;view.open=st;}}
+  render();renderChanges();
+  if(view.open&&load.deep===true){load.deep='done';const r=document.querySelector('tr.car[data-stock="'+CSS.escape(view.open)+'"]');if(r)r.scrollIntoView({block:'start'});}
 }
 
 // ---------- inventory view ----------
