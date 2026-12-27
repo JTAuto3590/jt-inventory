@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>DealCloser AI privacy policy</title>
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--asphalt:#2B2F33;--stripe:#F2C200;--ink:#1C1F22;--muted:#5E656C;--line:#D9DCDF;--ground:#EEF0F1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.6 "Public Sans",system-ui,sans-serif}
+header{background:var(--asphalt);color:#fff;border-bottom:4px solid var(--stripe);padding:28px 20px 22px}
+header div,main{max-width:720px;margin:0 auto}
+h1{font:700 2.1rem/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+header p{margin:0;color:#C9CDD1;font-size:.95rem}
+main{padding:12px 20px 56px}
+h2{font:600 1.35rem/1.2 "Barlow Condensed",sans-serif;margin:34px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+p,li{max-width:68ch}
+ul{padding-left:1.2em}
+li{margin:4px 0}
+a{color:#1F5FBF}
+a:focus-visible{outline:3px solid var(--stripe);outline-offset:2px}
+.small{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<header><div>
+<h1>DealCloser AI privacy policy</h1>
+<p>JT Auto Group &middot; Effective December 27, 2026</p>
+</div></header>
+<main>
+<p>DealCloser AI is a Chrome extension that JT Auto Group's own sales staff use to draft replies to customers inside our CRM. It is an internal tool. Only employees with an account we have approved can sign in, and it is not offered to the public. This page explains what it reads, where that information goes and what we keep.</p>
+
+<h2>What the extension reads</h2>
+<ul>
+<li>The customer record that the employee has open in VinSolutions, when the employee asks for a draft: the customer's name, their messages and history with us, the vehicle they are interested in, and notes on the record.</li>
+<li>Our own inventory: the JT Auto Group inventory list and vehicle pages on jtautogroup.com.</li>
+</ul>
+<p>It does not read other websites, browsing history, passwords or anything outside those pages.</p>
+
+<h2>How a draft is made</h2>
+<p>The parts of the open record needed for a reply are sent over an encrypted connection to our server, which asks OpenAI to write a draft. OpenAI processes the request under its API data policy, which does not use it to train OpenAI's models, and we ask it not to store the response. The draft comes back to the employee to read and edit. <strong>Nothing is sent to a customer unless the employee reviews it and sends it.</strong> Customers who have asked not to be contacted are not messaged.</p>
+
+<h2>What we keep</h2>
+<p>We do not keep customer names, phone numbers, email addresses or full conversations on our server. We keep:</p>
+<ul>
+<li>Employee accounts: name, work email, store and role.</li>
+<li>Activity records used to measure how the tool is working, such as when a draft was made and sent and whether the customer replied, booked an appointment, visited or bought. These are linked to the CRM's record number, a one-way code for the customer record and the vehicle of interest, not to the customer's contact details.</li>
+<li>Sample messages and replies with names and contact details removed, used to improve drafts. They are deleted after 90 days unless a manager approves one as an example.</li>
+<li>Security and audit logs of employee sign-ins and actions.</li>
+</ul>
+<p>In the browser, the extension keeps the employee's settings, drafts in progress and sign-in on that computer only.</p>
+
+<h2>Who else handles it</h2>
+<p>We use Supabase to host our server and database, OpenAI to write drafts, and Google for our inventory spreadsheets and vehicle photos. We do not sell information, use it for advertising, or share it with anyone else unless the law requires it.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy or a request about your information: <a href="mailto:nate.jtauto@gmail.com">nate.jtauto@gmail.com</a>.</p>
+<p class="small">We will update this page if the extension changes what it reads, sends or keeps, and change the date above.</p>
+</main>
+</body>
+</html>
