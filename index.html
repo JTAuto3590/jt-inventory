@@ -86,7 +86,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
 .chip.lot{background:var(--new-bg);color:var(--new)}
 .chip.soon{background:var(--soon-bg);color:var(--soon)}
 .chip.whole{background:var(--whole-bg);color:var(--whole)}
-.chip.arb{background:var(--arb-bg);color:var(--arb)}
+.chip.arb{background:var(--arb-bg);color:var(--arb)}.chip.off{background:var(--whole-bg);color:var(--whole)}
 .age.old{color:var(--arb);font-weight:600}
 .notes{max-width:280px;font-size:13px}
 .detail td{background:#FFFBEA;border-bottom:1px solid var(--line)}
@@ -318,6 +318,9 @@ let data=null,cars=[],view={status:'',sort:'stock',dir:1,open:''};
 function statusOf(c){
   if(c.arb)return {k:'arb',label:'Arbitration'};
   if(/wholesale/i.test(c.disp||''))return {k:'whole',label:'Wholesale'};
+  // v0.41.2: an off-the-lot status from the coming-soon sheet or Master_Inventory.
+  const off=String(c.recon||'').match(/\b(arbitration|wholesale|overseas|unavailable|auction)\b/i);
+  if(off){const w=off[1].charAt(0).toUpperCase()+off[1].slice(1).toLowerCase();return {k:w==='Arbitration'?'arb':w==='Wholesale'?'whole':'off',label:w};}
   const p=String(c.coming||'').toLowerCase();
   if(p==='coming soon'||p==='no pictures')return {k:'soon',label:c.recon?'Coming soon ('+c.recon+')':'Coming soon'};
   return {k:'lot',label:'On the lot'};
@@ -355,7 +358,7 @@ function filtered(){
 }
 function render(){
   const base=cars,count=k=>base.filter(c=>!k||c.sk===k).length;
-  const opts=[['','All cars'],['lot','On the lot'],['soon','Coming soon'],['whole','Wholesale'],['arb','Arbitration']];
+  const opts=[['','All cars'],['lot','On the lot'],['soon','Coming soon'],['whole','Wholesale'],['arb','Arbitration'],['off','Not on the lot']];
   $('counts').innerHTML=opts.map(([k,l])=>'<button class="count" data-s="'+k+'" aria-pressed="'+(view.status===k)+'"><span class="n">'+count(k)+'</span><span class="l">'+l+'</span></button>').join('');
   const list=filtered().sort((a,b)=>{const x=a[view.sort],y=b[view.sort];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*view.dir;});
   document.querySelectorAll('th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===view.sort?(view.dir>0?'ascending':'descending'):'none'));
@@ -389,10 +392,13 @@ function render(){
 
 // v0.37.0: photos. Saved links come from the car's page on jtautogroup.com, one car per "Grab photos" click,
 // through the DealCloser extension. vAuto's Photo Count says when a car needs them (again).
-const EXT_ID='klklcencbllipggigbmjclhmkmgahiln';
+// v0.41.0: the shared-folder copy and the Chrome Web Store copy have different IDs; whichever answers is used.
+const EXT_IDS=['klklcencbllipggigbmjclhmkmgahiln','hdcidkmbedgkemnadeoemenpojbdpage'];
+let EXT_ID=EXT_IDS[0];
 let ext=false,grabbing='',grabNote={};
-function extSend(msg){return new Promise(res=>{try{chrome.runtime.sendMessage(EXT_ID,msg,r=>{void chrome.runtime.lastError;res(r||null);});}catch{res(null);}});}
-if(window.chrome&&chrome.runtime&&chrome.runtime.sendMessage)extSend({action:'ping'}).then(r=>{ext=!!(r&&r.ok);if(ext&&data)render();});
+function extSendTo(id,msg){return new Promise(res=>{try{chrome.runtime.sendMessage(id,msg,r=>{void chrome.runtime.lastError;res(r||null);});}catch{res(null);}});}
+function extSend(msg){return extSendTo(EXT_ID,msg);}
+if(window.chrome&&chrome.runtime&&chrome.runtime.sendMessage)(async()=>{for(const id of EXT_IDS){const r=await extSendTo(id,{action:'ping'});if(r&&r.ok){EXT_ID=id;ext=true;if(data)render();return;}}})();
 function photoBlock(c){
   const list=c.photos||[],n=c.photo_count;
   const state=c.needs_photos?'<span class="need">'+(list.length?'vAuto now has '+n+' photos. Grab them again.':'Needs photos (vAuto has '+n+')')+'</span>':
