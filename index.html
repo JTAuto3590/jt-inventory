@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ock58xzlHFnE9Hm/UUPOJCMDkIZ5W3J4okVF9UR0YeA=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qghi0N8fmjlhRCy7Y0SdX9YRjeTsSkJsrFZavhm/l6c=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
@@ -440,9 +440,18 @@ function putChunk(url,file,start,end){
     x.upload.onprogress=e=>{if(e.lengthComputable)putChunk.onprogress&&putChunk.onprogress(start+e.loaded);};
     x.onload=()=>res(x);x.onerror=()=>rej(new Error('The upload was interrupted. Check the connection and try again.'));x.send(file.slice(start,end));});
 }
+// v0.44.2: ask Drive where an upload stands first, so a retried upload resumes (or is found finished) instead of starting over.
+function uploadStatus(url,size){
+  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range','bytes */'+size);
+    x.onload=()=>res(x);x.onerror=()=>rej(new Error('Could not reach Google Drive. Check the connection and try again.'));x.send();});
+}
 async function sendFile(url,file,onp){
   putChunk.onprogress=onp;
-  for(let start=0;start<file.size;){
+  const s0=await uploadStatus(url,file.size);
+  if(s0.status===200||s0.status===201)return JSON.parse(s0.responseText||'{}');
+  if(s0.status!==308)throw new Error('Google Drive no longer has this upload ('+s0.status+'). Pick the video again.');
+  const r0=s0.getResponseHeader('Range');
+  for(let start=r0?Number(r0.split('-')[1])+1:0;start<file.size;){
     const end=Math.min(file.size,start+CHUNK);const x=await putChunk(url,file,start,end);
     if(x.status===200||x.status===201)return JSON.parse(x.responseText||'{}');
     if(x.status!==308)throw new Error('Google Drive refused the upload ('+x.status+').');
@@ -475,6 +484,7 @@ async function uploadVideos(stock,picked){
       catch{d=null;}
       if(d&&d.ok===true)saved++;else failed.push((u.original||u.name)+': '+((d&&d.error)||'not confirmed'));
     }
+    for(const x of (j.unconfirmed||[]))failed.push((x.name||'video')+': '+(x.error||'not confirmed'));
     const skip=(j.skipped||[]).length;
     const msg=(saved?'Uploaded '+saved+' video'+(saved>1?'s':'')+'.':failed.length?'':'Nothing new to upload.')+(skip?' Skipped '+skip+' already uploaded.':'');
     vstate[stock]=failed.length?{msg:(msg?msg+' ':'')+failed.length+' could not be confirmed: '+failed.join('; ')+'. Pick the same video again to finish.',err:true}:{msg};
