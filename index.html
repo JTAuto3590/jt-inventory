@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aXY/tDpg95AvbgGB7/qVKZyHUVLU3oMiuX+mw5JARU4=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sIagGmFJZHqycKCRZSh5j6z6qPSbGKdLZYnbYr4X1xc=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
@@ -226,9 +226,9 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
     <label for="r-email">Work email</label>
     <input id="r-email" type="email" autocomplete="username" required>
     <label for="r-pass">Password</label>
-    <input id="r-pass" type="password" autocomplete="new-password" minlength="8" required>
+    <input id="r-pass" type="password" autocomplete="new-password" minlength="10" required>
     <label for="r-pass2">Password again</label>
-    <input id="r-pass2" type="password" autocomplete="new-password" minlength="8" required>
+    <input id="r-pass2" type="password" autocomplete="new-password" minlength="10" required>
     <button type="submit" id="reqbtn">Send request</button>
     <div class="err" id="reqerr" role="alert"></div>
     <div class="ok" id="reqok" role="status" hidden>Request sent. Nate will approve it, then sign in with this email and password.</div>
@@ -510,6 +510,7 @@ $('toSignin').addEventListener('click',()=>gateMode(false));
 $('request').addEventListener('submit',async e=>{
   e.preventDefault();$('reqerr').textContent='';$('reqok').hidden=true;
   if($('r-pass').value!==$('r-pass2').value){$('reqerr').textContent='The two passwords do not match.';return;}
+  if(!/[a-z]/i.test($('r-pass').value)||!/\d/.test($('r-pass').value)||$('r-pass').value.length<10){$('reqerr').textContent='Use at least 10 characters, with letters and numbers.';return;}
   $('reqbtn').disabled=true;$('reqbtn').textContent='Sending…';
   try{
     const r=await fetch(CONFIG.url+'/auth/v1/signup',{method:'POST',headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
@@ -517,7 +518,7 @@ $('request').addEventListener('submit',async e=>{
     const j=await r.json().catch(()=>({})),m=String(j.msg||j.error_description||j.message||'');
     if(!r.ok){
       $('reqerr').textContent=/already|registered|exists/i.test(m)?'An account with that email already exists. Sign in instead, or ask Nate.':
-        /password/i.test(m)?'Pick a stronger password (at least 8 characters).':/not allowed|disabled/i.test(m)?'Requests are turned off right now. Ask Nate.':'The request did not go through. Try again in a minute.';
+        /password/i.test(m)?'Pick a stronger password: at least 10 characters, with letters and numbers.':/not allowed|disabled/i.test(m)?'Requests are turned off right now. Ask Nate.':'The request did not go through. Try again in a minute.';
       return;}
     // The new account is pending, so the sign-in that comes with it is ended right away.
     if(j.access_token)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+j.access_token}}).catch(()=>{});
