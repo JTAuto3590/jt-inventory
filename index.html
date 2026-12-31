@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sIagGmFJZHqycKCRZSh5j6z6qPSbGKdLZYnbYr4X1xc=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ock58xzlHFnE9Hm/UUPOJCMDkIZ5W3J4okVF9UR0YeA=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
@@ -462,17 +462,22 @@ async function uploadVideos(stock,picked){
     const r=await fetch(VIDEO_APP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'video_start',token:t,stock,files:files.map((f,i)=>({name:f.name,size:f.size,type:f.type,fp:fps[i]}))})});
     const j=await r.json().catch(()=>({ok:false,error:'The upload service did not answer.'}));
     if(!j.ok)throw new Error(j.error||'The upload could not start.');
-    const ups=j.uploads||[],total=ups.reduce((s,u)=>s+files[fps.indexOf(u.fp)].size,0);let doneBytes=0,saved=0;
+    const ups=j.uploads||[],total=ups.reduce((s,u)=>s+files[fps.indexOf(u.fp)].size,0);let doneBytes=0,saved=0;const failed=[];
     for(let k=0;k<ups.length;k++){
       const u=ups[k],f=files[fps.indexOf(u.fp)];
       const out=await sendFile(u.url,f,b=>{vstate[stock]={busy:true,msg:'Uploading '+(k+1)+' of '+ups.length+' · '+Math.floor((doneBytes+b)/Math.max(1,total)*100)+'%'};render();});
       doneBytes+=f.size;
-      const t2=await token();
-      await fetch(CONFIG.url+'/rest/v1/rpc/dc_video_add',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t2,'Content-Type':'application/json'},body:JSON.stringify({p_stock:stock,p_drive_id:out.id,p_name:out.name||u.name,p_bytes:f.size,p_fingerprint:u.fp})});
-      saved++;
+      // v0.44.1: the upload counts only once DealCloser has checked the file on Drive and listed it.
+      vstate[stock]={busy:true,msg:'Checking upload '+(k+1)+' of '+ups.length+'…'};render();
+      const t2=await token();if(!t2)throw new Error('Your sign-in ended. Sign in again; the upload will be listed when you retry.');
+      let d=null;
+      try{const r2=await fetch(VIDEO_APP,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({kind:'video_done',token:t2,reservation:u.reservation,drive_id:out&&out.id})});d=await r2.json();}
+      catch{d=null;}
+      if(d&&d.ok===true)saved++;else failed.push((u.original||u.name)+': '+((d&&d.error)||'not confirmed'));
     }
     const skip=(j.skipped||[]).length;
-    vstate[stock]={msg:(saved?'Uploaded '+saved+' video'+(saved>1?'s':'')+'.':'Nothing new to upload.')+(skip?' Skipped '+skip+' already uploaded.':'')};
+    const msg=(saved?'Uploaded '+saved+' video'+(saved>1?'s':'')+'.':failed.length?'':'Nothing new to upload.')+(skip?' Skipped '+skip+' already uploaded.':'');
+    vstate[stock]=failed.length?{msg:(msg?msg+' ':'')+failed.length+' could not be confirmed: '+failed.join('; ')+'. Pick the same video again to finish.',err:true}:{msg};
     await load();
   }catch(e){vstate[stock]={msg:String(e.message||e),err:true};render();}
   finally{window.onbeforeunload=null;}
