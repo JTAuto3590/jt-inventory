@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qghi0N8fmjlhRCy7Y0SdX9YRjeTsSkJsrFZavhm/l6c=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IsvKSoV0gxL3k4Cluf8HQcchUjOgYd8WfCH6OqouM4o=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
@@ -63,6 +63,12 @@ main{max-width:1280px;margin:0 auto;padding:20px}
 .filters input,.filters select{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0 10px}
 .clear{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 14px;cursor:pointer}
 .shown{font-size:13px;color:var(--muted);margin:4px 2px 10px}
+/* Phones: the column headers are hidden, so sorting moves into the filters as a menu plus an order button. */
+.sortm{display:none}
+.sortrow{display:flex;gap:6px}
+.sortrow select{flex:1;min-width:0}
+.sortdir{height:40px;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;color:var(--ink,inherit);cursor:pointer;white-space:nowrap}
+.vmeta{display:none}
 
 /* Inventory table */
 .sheet{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -188,6 +194,8 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
   .col{border-right:0;border-top:1px solid var(--line)}
   .col:first-child{border-top:0}
   thead{display:none}
+  .sortm{display:block;grid-column:1/-1}
+  .vmeta{display:block;font-size:12px;color:var(--muted);margin-top:2px}
   table,tbody,tr,td{display:block}
   tr.car{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px;border-bottom:1px solid #ECEEF0}
   tr.car td{padding:0;border:0;background:none!important}
@@ -258,6 +266,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
         <div><label for="f-age">Days in stock</label><select id="f-age"><option value="">Any age</option><option value="0-30">0–30 days</option><option value="31-60">31–60 days</option><option value="61-90">61–90 days</option><option value="91-">Over 90 days</option></select></div>
         <div><label for="f-price">Price</label><select id="f-price"><option value="">Any price</option><option value="0-10000">Under $10k</option><option value="10000-20000">$10k–$20k</option><option value="20000-30000">$20k–$30k</option><option value="30000-">Over $30k</option></select></div>
         <div><label for="f-photo">Photos</label><select id="f-photo"><option value="">Any</option><option value="need">Needs photos</option><option value="have">Has photos</option></select></div>
+        <div class="sortm"><label for="f-sort">Sort by</label><div class="sortrow"><select id="f-sort"><option value="stock">Stock #</option><option value="vehicle">Vehicle</option><option value="color">Color</option><option value="odometer">Miles</option><option value="age">Days in stock</option><option value="lot">Lot</option><option value="status">Status</option><option value="price">Price</option></select><button type="button" class="sortdir" id="f-dir" aria-label="Reverse the sort order"></button></div></div>
         <button class="clear" id="clear">Clear</button>
       </div>
       <div class="shown" id="shown" aria-live="polite"></div>
@@ -363,13 +372,15 @@ function render(){
   $('counts').innerHTML=opts.map(([k,l])=>'<button class="count" data-s="'+k+'" aria-pressed="'+(view.status===k)+'"><span class="n">'+count(k)+'</span><span class="l">'+l+'</span></button>').join('');
   const list=filtered().sort((a,b)=>{const x=a[view.sort],y=b[view.sort];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*view.dir;});
   document.querySelectorAll('th[data-k]').forEach(th=>th.setAttribute('aria-sort',th.dataset.k===view.sort?(view.dir>0?'ascending':'descending'):'none'));
+  const numSort=['odometer','age','price'].includes(view.sort);
+  $('f-sort').value=view.sort;$('f-dir').textContent=numSort?(view.dir>0?'Low → High':'High → Low'):(view.dir>0?'A → Z':'Z → A');
   $('shown').textContent=list.length===cars.length?cars.length+' cars':list.length+' of '+cars.length+' cars';
   if(!list.length){$('rows').innerHTML='<tr><td colspan="9" class="empty">No cars match. Clear a filter or change the search.</td></tr>';return;}
   $('rows').innerHTML=list.map(c=>{
     const open=view.open===c.stock;
     const row='<tr class="car" tabindex="0" data-stock="'+esc(c.stock)+'" aria-expanded="'+open+'">'+
       '<td class="c-stock"><span class="stock">'+esc(c.stock)+'</span></td>'+
-      '<td class="c-veh"><div class="veh-wrap">'+((c.photos||[]).length?'<img class="thumb" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(c.photos[0])+'">':'')+'<div><div class="veh">'+esc(c.vehicle||[c.year,c.make,c.model].filter(Boolean).join(' '))+'</div><div class="sub">VIN …'+esc(c.vin.slice(-6))+'</div></div></div></td>'+
+      '<td class="c-veh"><div class="veh-wrap">'+((c.photos||[]).length?'<img class="thumb" loading="lazy" alt="" referrerpolicy="no-referrer" src="'+esc(c.photos[0])+'">':'')+'<div><div class="veh">'+esc(c.vehicle||[c.year,c.make,c.model].filter(Boolean).join(' '))+'</div><div class="sub">VIN …'+esc(c.vin.slice(-6))+'</div><div class="vmeta">'+esc([c.color,Number.isFinite(c.odometer)?miles(c.odometer)+' mi':'',Number.isFinite(c.age)?c.age+' days':'',c.lot].filter(Boolean).join(' · '))+'</div></div></div></td>'+
       '<td class="c-color">'+esc(c.color)+'</td>'+
       '<td class="c-miles num">'+miles(c.odometer)+'</td>'+
       '<td class="c-age num"><span class="age'+(c.age>90?' old':'')+'">'+(Number.isFinite(c.age)?c.age:'')+'</span></td>'+
@@ -546,6 +557,8 @@ $('signout').addEventListener('click',async()=>{const t=session&&session.access;
 $('counts').addEventListener('click',e=>{const b=e.target.closest('.count');if(!b)return;view.status=b.dataset.s;render();});
 ['q','f-lot','f-make','f-age','f-price','f-photo'].forEach(id=>$(id).addEventListener('input',render));
 $('clear').addEventListener('click',()=>{['q','f-lot','f-make','f-age','f-price','f-photo'].forEach(id=>$(id).value='');view.status='';render();});
+$('f-sort').addEventListener('change',e=>{view.sort=e.target.value;view.dir=1;render();});
+$('f-dir').addEventListener('click',()=>{view.dir=-view.dir;render();});
 document.querySelector('thead').addEventListener('click',e=>{const th=e.target.closest('th[data-k]');if(!th)return;const k=th.dataset.k;view.dir=view.sort===k?-view.dir:1;view.sort=k;render();});
 function toggle(tr){const s=tr.dataset.stock;view.open=view.open===s?'':s;render();const again=document.querySelector('tr.car[data-stock="'+CSS.escape(s)+'"]');if(again)again.focus();}
 $('rows').addEventListener('change',e=>{const v=e.target.closest('input[data-vid]');if(v&&v.files&&v.files.length)uploadVideos(v.dataset.vid,v.files);});
