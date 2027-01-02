@@ -30,7 +30,7 @@ a:focus-visible{outline:3px solid var(--stripe);outline-offset:2px}
 <body>
 <header><div>
 <h1>DealCloser AI privacy policy</h1>
-<p>JT Auto Group &middot; Effective December 27, 2026</p>
+<p>JT Auto Group &middot; Effective January 1, 2027</p>
 </div></header>
 <main>
 <p>DealCloser AI is a Chrome extension that JT Auto Group's own sales staff use to draft replies to customers inside our CRM. It is an internal tool. Only employees with an account we have approved can sign in, and it is not offered to the public. This page explains what it reads, where that information goes and what we keep.</p>
@@ -38,12 +38,23 @@ a:focus-visible{outline:3px solid var(--stripe);outline-offset:2px}
 <h2>What the extension reads</h2>
 <ul>
 <li>The customer record that the employee has open in VinSolutions, when the employee asks for a draft: the customer's name, their messages and history with us, the vehicle they are interested in, and notes on the record.</li>
+<li>Recordings of recent calls on that customer record (the calls behind VinSolutions' "Listen To Call"), which VinSolutions keeps in Cox Automotive's call-recording storage. See <a href="#calls">Call recordings</a>.</li>
 <li>Our own inventory: the JT Auto Group inventory list and vehicle pages on jtautogroup.com.</li>
+<li>Fullpath, only to place an approved reply into the Fullpath conversation for that customer when the employee chooses to send it there.</li>
 </ul>
 <p>It does not read other websites, browsing history, passwords or anything outside those pages.</p>
 
 <h2>How a draft is made</h2>
 <p>The parts of the open record needed for a reply are sent over an encrypted connection to our server, which asks OpenAI to write a draft. OpenAI processes the request under its API data policy, which does not use it to train OpenAI's models, and we ask it not to store the response. The draft comes back to the employee to read and edit. <strong>Nothing is sent to a customer unless the employee reviews it and sends it.</strong> Customers who have asked not to be contacted are not messaged.</p>
+
+<h2 id="calls">Call recordings</h2>
+<p>While an employee has DealCloser open on a customer record, it transcribes up to three recent call recordings on that record (calls of five minutes or less from the last 30 days), and any other call the employee clicks <em>Call summary</em> on. This helps drafts reflect what was already said on a call.</p>
+<ul>
+<li>The recording is sent over an encrypted connection to our server, which sends it to OpenAI to be turned into text. The audio is not stored by DealCloser or on our server.</li>
+<li>For <em>Call summary</em>, the transcript (with phone numbers and email addresses removed) is sent to OpenAI to write a short summary of the call.</li>
+<li>Transcripts and summaries are kept only in the browser on that employee's computer, linked to their DealCloser account, for up to 60 days. They are removed when the employee signs out of DealCloser.</li>
+<li>Our server keeps only a usage record for each transcription or summary (when it happened and what it cost), not the audio, transcript or summary. Each employee is limited to 100 transcriptions a day.</li>
+</ul>
 
 <h2>What we keep</h2>
 <p>We do not keep customer names, phone numbers, email addresses or full conversations on our server. We keep:</p>
@@ -53,10 +64,10 @@ a:focus-visible{outline:3px solid var(--stripe);outline-offset:2px}
 <li>Sample messages and replies with names and contact details removed, used to improve drafts. They are deleted after 90 days unless a manager approves one as an example.</li>
 <li>Security and audit logs of employee sign-ins and actions.</li>
 </ul>
-<p>In the browser, the extension keeps the employee's settings, drafts in progress and sign-in on that computer only.</p>
+<p>In the browser, the extension keeps the employee's settings, drafts in progress, sign-in, and call transcripts and summaries (for up to 60 days) on that computer only.</p>
 
 <h2>Who else handles it</h2>
-<p>We use Supabase to host our server and database, OpenAI to write drafts, and Google for our inventory spreadsheets and vehicle photos. We do not sell information, use it for advertising, or share it with anyone else unless the law requires it.</p>
+<p>We use Supabase to host our server and database, OpenAI to write drafts, transcribe call recordings and summarize calls, and Google for our inventory spreadsheets and vehicle photos. We do not sell information, use it for advertising, or share it with anyone else unless the law requires it.</p>
 
 <h2>Contact</h2>
 <p>Questions about this policy or a request about your information: <a href="mailto:nate.jtauto@gmail.com">nate.jtauto@gmail.com</a>.</p>
