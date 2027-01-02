@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IsvKSoV0gxL3k4Cluf8HQcchUjOgYd8WfCH6OqouM4o=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pv7cAoxHiGSnSjnnr3IaVlsNjm3BmvSDv0MMXljUyZQ=' 'sha256-VEvpQ04ajSkBw0cZEMyBd9q/NxJ0p4zkESmjCbGwar4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.dealer.com; connect-src https://ieoyxcsdyyswmuoaehio.supabase.co https://script.google.com https://script.googleusercontent.com https://www.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
@@ -228,7 +228,7 @@ tr.car[aria-expanded=true] td{background:#FFFBEA}
   </form>
   <form id="request" autocomplete="on" hidden>
     <h1>Request access</h1>
-    <p>Nate approves every request. You can sign in once he does.</p>
+    <p id="reqlead">Nate approves every request. You can sign in once he does.</p>
     <label for="r-name">Your name</label>
     <input id="r-name" type="text" autocomplete="name" maxlength="60" required>
     <label for="r-email">Work email</label>
@@ -522,7 +522,7 @@ function renderChanges(){
 }
 
 // ---------- screens and events ----------
-function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('signin').hidden=false;$('request').hidden=true;$('signerr').textContent=msg||'';setTimeout(()=>$('email').focus(),0);}
+function showGate(msg){$('app').hidden=true;$('gate').hidden=false;$('signin').hidden=false;$('request').hidden=true;$('signerr').textContent=msg||'';setTimeout(()=>$('email').focus(),0);if(typeof invite==='string'&&invite)gateMode(true);}
 function showApp(){$('gate').hidden=true;$('app').hidden=false;}
 $('signin').addEventListener('submit',async e=>{
   e.preventDefault();$('signerr').textContent='';$('signbtn').disabled=true;$('signbtn').textContent='Signing in…';
@@ -532,6 +532,12 @@ $('signin').addEventListener('submit',async e=>{
 });
 function gateMode(req){$('signin').hidden=req;$('request').hidden=!req;$('reqerr').textContent='';$('reqok').hidden=true;$('signerr').textContent='';setTimeout(()=>(req?$('r-name'):$('email')).focus(),0);}
 $('toRequest').addEventListener('click',()=>gateMode(true));
+// v0.46.0: a DealCloser invite link (#invite=...). The code stays in the page: the part after # is never sent to the web host.
+let invite='';
+(function(){const m=/(?:^#|&)invite=([A-Za-z0-9_-]{20,80})(?:&|$)/.exec(location.hash||'');if(!m)return;invite=m[1];
+  history.replaceState(null,'',location.pathname+location.search);
+  $('reqlead').textContent='You were invited to DealCloser. Create your account below; it is switched on once your invite is approved.';
+  $('reqbtn').textContent='Create account';document.querySelector('#request h1').textContent='Create your DealCloser account';})();
 $('toSignin').addEventListener('click',()=>gateMode(false));
 $('request').addEventListener('submit',async e=>{
   e.preventDefault();$('reqerr').textContent='';$('reqok').hidden=true;
@@ -540,17 +546,17 @@ $('request').addEventListener('submit',async e=>{
   $('reqbtn').disabled=true;$('reqbtn').textContent='Sending…';
   try{
     const r=await fetch(CONFIG.url+'/auth/v1/signup',{method:'POST',headers:{apikey:CONFIG.key,'Content-Type':'application/json'},
-      body:JSON.stringify({email:$('r-email').value.trim(),password:$('r-pass').value,data:{signup:'inventory',display_name:$('r-name').value.trim().slice(0,60)}})});
+      body:JSON.stringify({email:$('r-email').value.trim(),password:$('r-pass').value,data:Object.assign({signup:invite?'invite':'inventory',display_name:$('r-name').value.trim().slice(0,60)},invite?{invite}:{})})});
     const j=await r.json().catch(()=>({})),m=String(j.msg||j.error_description||j.message||'');
     if(!r.ok){
-      $('reqerr').textContent=/already|registered|exists/i.test(m)?'An account with that email already exists. Sign in instead, or ask Nate.':
+      $('reqerr').textContent=/invite link/i.test(m)?'This invite link is invalid, already used or expired. Ask for a new one.':/already|registered|exists/i.test(m)?'An account with that email already exists. Sign in instead, or ask Nate.':
         /password/i.test(m)?'Pick a stronger password: at least 10 characters, with letters and numbers.':/not allowed|disabled/i.test(m)?'Requests are turned off right now. Ask Nate.':'The request did not go through. Try again in a minute.';
       return;}
     // The new account is pending, so the sign-in that comes with it is ended right away.
     if(j.access_token)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+j.access_token}}).catch(()=>{});
-    ['r-pass','r-pass2'].forEach(id=>$(id).value='');$('reqok').hidden=false;
+    ['r-pass','r-pass2'].forEach(id=>$(id).value='');$('reqok').hidden=false;if(invite){invite='';$('reqok').textContent='Account created. You can sign in once DealCloser switches it on.';}
   }catch{$('reqerr').textContent='The request did not go through. Check your connection and try again.';}
-  finally{$('reqbtn').disabled=false;$('reqbtn').textContent='Send request';}
+  finally{$('reqbtn').disabled=false;$('reqbtn').textContent=invite?'Create account':'Send request';}
 });
 $('signout').addEventListener('click',async()=>{const t=session&&session.access;save(null);data=null;cars=[];$('rows').innerHTML='';
   if(t)fetch(CONFIG.url+'/auth/v1/logout',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+t}}).catch(()=>{});showGate();});
